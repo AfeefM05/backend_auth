@@ -1,0 +1,218 @@
+openapi: 3.0.0
+info:
+  title: Backend Dev API
+  description: API for user registration, login, and task management
+  version: 1.0.0
+servers:
+  - url: http://localhost:5000/api/v1
+    description: Local server
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+security:
+  - bearerAuth: []
+paths:
+  /auth/register:
+    post:
+      summary: Register a new user
+      tags:
+        - Auth
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - name
+                - email
+                - password
+              properties:
+                name:
+                  type: string
+                email:
+                  type: string
+                password:
+                  type: string
+                  description: Must be at least 8 chars long with 1 uppercase, 1 number, and 1 special symbol.
+                role:
+                  type: string
+                  enum: [user, admin]
+      responses:
+        '201':
+          description: Created
+        '400':
+          description: Bad request
+        '500':
+          description: Server error
+  /auth/login:
+    post:
+      summary: Authenticate user & get token
+      tags:
+        - Auth
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - email
+                - password
+              properties:
+                email:
+                  type: string
+                password:
+                  type: string
+      responses:
+        '200':
+          description: Successful login
+        '401':
+          description: Invalid email or password
+  /auth/google:
+    post:
+      summary: Authenticate user via Google OAuth & get token
+      tags:
+        - Auth
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - credential
+              properties:
+                credential:
+                  type: string
+                  description: The Google JWT ID Token from the client Auth response.
+      responses:
+        '200':
+          description: Successful login or signup
+        '400':
+          description: Invalid or previously locally registered email
+  /auth/profile:
+    get:
+      summary: Get user profile
+      tags:
+        - Auth
+      responses:
+        '200':
+          description: Successful operation
+        '401':
+          description: Not authorized
+  /tasks:
+    get:
+      summary: Get all tasks for the logged-in user
+      tags:
+        - Tasks
+      responses:
+        '200':
+          description: Successful operation
+        '401':
+          description: Not authorized
+    post:
+      summary: Create a new task
+      tags:
+        - Tasks
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - title
+              properties:
+                title:
+                  type: string
+                description:
+                  type: string
+                status:
+                  type: string
+                  enum: [pending, in-progress, completed]
+      responses:
+        '201':
+          description: Created
+        '400':
+          description: Bad request
+        '401':
+          description: Not authorized
+  /tasks/{id}:
+    get:
+      summary: Get a task by ID
+      tags:
+        - Tasks
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Successful operation
+        '404':
+          description: Task not found
+    put:
+      summary: Update a task
+      tags:
+        - Tasks
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title:
+                  type: string
+                description:
+                  type: string
+                status:
+                  type: string
+                  enum: [pending, in-progress, completed]
+      responses:
+        '200':
+          description: Updated
+        '404':
+          description: Task not found
+    delete:
+      summary: Delete a task
+      tags:
+        - Tasks
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Deleted
+        '404':
+          description: Task not found
+  /tasks/all:
+    get:
+      summary: Get all tasks (Admin only)
+      tags:
+        - Tasks
+      responses:
+        '200':
+          description: Successful operation
+        '401':
+          description: Not authorized
+        '403':
+          description: Not authorized as admin
