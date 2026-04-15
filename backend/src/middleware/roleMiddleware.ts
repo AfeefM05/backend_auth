@@ -4,6 +4,6 @@ export const admin = (req: Request, res: Response, next: NextFunction): void => 
     if ((req as any).user && (req as any).user.role === 'admin') {
         next();
     } else {
-        res.status(403).json({ message: 'Not authorized as an admin' });
+        res.status(403).json({ success: false, message: 'Not authorized as an admin' });
     }
 };

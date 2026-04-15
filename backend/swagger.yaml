@@ -1,25 +1,86 @@
 openapi: 3.0.0
 info:
-  title: Backend Dev API
-  description: API for user registration, login, and task management
+  title: TaskFlow API
+  description: |
+    RESTful API for user authentication (JWT + Google OAuth) and task management with role-based access control.
+
+    ## Authentication
+    Most endpoints require a **Bearer JWT token** in the `Authorization` header.
+    Obtain a token by registering or logging in.
+
+    ## Password Policy
+    Passwords must be at least **8 characters** and include:
+    - One uppercase letter
+    - One lowercase letter
+    - One digit
+    - One special character (@$!%*?&)
   version: 1.0.0
+  contact:
+    name: Mohammed Afeef
+
 servers:
   - url: http://localhost:5000/api/v1
-    description: Local server
+    description: Local development server
+
 components:
   securitySchemes:
     bearerAuth:
       type: http
       scheme: bearer
       bearerFormat: JWT
+  schemas:
+    ErrorResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: false
+        message:
+          type: string
+          example: Error description
+    User:
+      type: object
+      properties:
+        _id:
+          type: string
+        name:
+          type: string
+        email:
+          type: string
+        role:
+          type: string
+          enum: [user, admin]
+        token:
+          type: string
+    Task:
+      type: object
+      properties:
+        _id:
+          type: string
+        title:
+          type: string
+        description:
+          type: string
+        status:
+          type: string
+          enum: [pending, in-progress, completed]
+        user:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
 security:
   - bearerAuth: []
+
 paths:
   /auth/register:
     post:
       summary: Register a new user
-      tags:
-        - Auth
+      tags: [Auth]
       security: []
       requestBody:
         required: true
@@ -27,33 +88,40 @@ paths:
           application/json:
             schema:
               type: object
-              required:
-                - name
-                - email
-                - password
+              required: [name, email, password]
               properties:
                 name:
                   type: string
+                  example: John Doe
                 email:
                   type: string
+                  example: john@example.com
                 password:
                   type: string
-                  description: Must be at least 8 chars long with 1 uppercase, 1 number, and 1 special symbol.
+                  description: "Min 8 chars with uppercase, number, and special symbol"
+                  example: "MyPass@123"
                 role:
                   type: string
                   enum: [user, admin]
+                  default: user
       responses:
         '201':
-          description: Created
+          description: User created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
         '400':
-          description: Bad request
-        '500':
-          description: Server error
+          description: Validation error or user already exists
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
   /auth/login:
     post:
-      summary: Authenticate user & get token
-      tags:
-        - Auth
+      summary: Authenticate user & get JWT token
+      tags: [Auth]
       security: []
       requestBody:
         required: true
@@ -61,24 +129,32 @@ paths:
           application/json:
             schema:
               type: object
-              required:
-                - email
-                - password
+              required: [email, password]
               properties:
                 email:
                   type: string
+                  example: john@example.com
                 password:
                   type: string
+                  example: "MyPass@123"
       responses:
         '200':
           description: Successful login
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
         '401':
           description: Invalid email or password
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
   /auth/google:
     post:
-      summary: Authenticate user via Google OAuth & get token
-      tags:
-        - Auth
+      summary: Authenticate via Google OAuth
+      tags: [Auth]
       security: []
       requestBody:
         required: true
@@ -86,133 +162,248 @@ paths:
           application/json:
             schema:
               type: object
-              required:
-                - credential
+              required: [credential]
               properties:
                 credential:
                   type: string
-                  description: The Google JWT ID Token from the client Auth response.
+                  description: Google JWT ID token from the client-side OAuth flow
       responses:
         '200':
-          description: Successful login or signup
+          description: Successful login or new account created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
         '400':
-          description: Invalid or previously locally registered email
+          description: Invalid token or email conflict
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
   /auth/profile:
     get:
-      summary: Get user profile
-      tags:
-        - Auth
+      summary: Get current authenticated user profile
+      tags: [Auth]
       responses:
         '200':
-          description: Successful operation
+          description: User profile (password excluded)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  _id:
+                    type: string
+                  name:
+                    type: string
+                  email:
+                    type: string
+                  role:
+                    type: string
         '401':
           description: Not authorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
   /tasks:
     get:
-      summary: Get all tasks for the logged-in user
-      tags:
-        - Tasks
+      summary: Get paginated tasks for the logged-in user
+      tags: [Tasks]
+      parameters:
+        - in: query
+          name: page
+          schema:
+            type: integer
+            default: 1
+          description: Page number
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            default: 10
+          description: Items per page
       responses:
         '200':
-          description: Successful operation
+          description: Paginated task list
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  count:
+                    type: integer
+                  page:
+                    type: integer
+                  totalPages:
+                    type: integer
+                  total:
+                    type: integer
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Task'
         '401':
           description: Not authorized
+
     post:
       summary: Create a new task
-      tags:
-        - Tasks
+      tags: [Tasks]
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
-              required:
-                - title
+              required: [title]
               properties:
                 title:
                   type: string
+                  example: Buy groceries
                 description:
                   type: string
+                  example: Milk, eggs, bread
                 status:
                   type: string
                   enum: [pending, in-progress, completed]
+                  default: pending
       responses:
         '201':
-          description: Created
+          description: Task created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    $ref: '#/components/schemas/Task'
         '400':
-          description: Bad request
+          description: Validation error
         '401':
           description: Not authorized
-  /tasks/{id}:
-    get:
-      summary: Get a task by ID
-      tags:
-        - Tasks
-      parameters:
-        - in: path
-          name: id
-          required: true
-          schema:
-            type: string
-      responses:
-        '200':
-          description: Successful operation
-        '404':
-          description: Task not found
-    put:
-      summary: Update a task
-      tags:
-        - Tasks
-      parameters:
-        - in: path
-          name: id
-          required: true
-          schema:
-            type: string
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              properties:
-                title:
-                  type: string
-                description:
-                  type: string
-                status:
-                  type: string
-                  enum: [pending, in-progress, completed]
-      responses:
-        '200':
-          description: Updated
-        '404':
-          description: Task not found
-    delete:
-      summary: Delete a task
-      tags:
-        - Tasks
-      parameters:
-        - in: path
-          name: id
-          required: true
-          schema:
-            type: string
-      responses:
-        '200':
-          description: Deleted
-        '404':
-          description: Task not found
+
   /tasks/all:
     get:
-      summary: Get all tasks (Admin only)
-      tags:
-        - Tasks
+      summary: Get all tasks across all users (Admin only)
+      tags: [Tasks]
       responses:
         '200':
-          description: Successful operation
+          description: All tasks with user info populated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  count:
+                    type: integer
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Task'
         '401':
           description: Not authorized
         '403':
           description: Not authorized as admin
+
+  /tasks/{id}:
+    get:
+      summary: Get a single task by ID
+      tags: [Tasks]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Task details
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    $ref: '#/components/schemas/Task'
+        '404':
+          description: Task not found
+        '403':
+          description: Not authorized
+
+    put:
+      summary: Update a task
+      tags: [Tasks]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title:
+                  type: string
+                description:
+                  type: string
+                status:
+                  type: string
+                  enum: [pending, in-progress, completed]
+      responses:
+        '200':
+          description: Task updated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  data:
+                    $ref: '#/components/schemas/Task'
+        '404':
+          description: Task not found
+        '403':
+          description: Not authorized
+
+    delete:
+      summary: Delete a task
+      tags: [Tasks]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Task deleted
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                  message:
+                    type: string
+        '404':
+          description: Task not found
+        '403':
+          description: Not authorized
