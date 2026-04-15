@@ -1,33 +1,52 @@
-import React, { useState } from 'react';
+import { useState, useEffect } from 'react';
+import type { FormEvent } from 'react';
 
-const TaskForm = ({ onAdd }: { onAdd: (task: any) => void }) => {
+interface TaskFormProps {
+    onAdd: (task: { title: string; description: string; status: string }) => void;
+    editingTask?: { title: string; description: string; status: string } | null;
+    onCancel?: () => void;
+}
+
+const TaskForm = ({ onAdd, editingTask, onCancel }: TaskFormProps) => {
     const [title, setTitle] = useState('');
     const [description, setDescription] = useState('');
 
-    const onSubmit = (e: React.FormEvent) => {
-        e.preventDefault();
-        if (!title) {
-            alert('Please add a task title');
-            return;
+    useEffect(() => {
+        if (editingTask) {
+            setTitle(editingTask.title);
+            setDescription(editingTask.description);
+        } else {
+            setTitle('');
+            setDescription('');
         }
-        onAdd({ title, description, status: 'pending' });
-        setTitle('');
-        setDescription('');
+    }, [editingTask]);
+
+    const onSubmit = (e: FormEvent) => {
+        e.preventDefault();
+        if (!title) return;
+        onAdd({ title, description, status: editingTask?.status || 'pending' });
+        if (!editingTask) {
+            setTitle('');
+            setDescription('');
+        }
     };
 
     return (
         <form onSubmit={onSubmit}>
             <div>
                 <input
+                    id="task-title"
                     type="text"
                     className="input"
                     placeholder="Task Title"
                     value={title}
                     onChange={(e) => setTitle(e.target.value)}
+                    required
                 />
             </div>
             <div>
                 <textarea
+                    id="task-description"
                     className="input"
                     placeholder="Task Description"
                     value={description}
@@ -35,9 +54,19 @@ const TaskForm = ({ onAdd }: { onAdd: (task: any) => void }) => {
                     style={{ height: '100px', resize: 'vertical' }}
                 />
             </div>
-            <button type="submit" className="button" style={{ width: '100%' }}>
-                Save Task
+            <button id="task-submit-btn" type="submit" className="button" style={{ width: '100%' }}>
+                {editingTask ? 'Update Task' : 'Save Task'}
             </button>
+            {editingTask && onCancel && (
+                <button
+                    type="button"
+                    className="button"
+                    style={{ width: '100%', marginTop: '0.5rem', background: 'transparent', border: '1px solid var(--glass-border)' }}
+                    onClick={onCancel}
+                >
+                    Cancel
+                </button>
+            )}
         </form>
     );
 };
